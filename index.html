@@ -22,6 +22,7 @@
       color: white;
       font-size: 18px;
       position: absolute;
+      z-index: 10;
     }
     #book {
       box-shadow: 0 0 20px rgba(0,0,0,0.6);
@@ -38,37 +39,45 @@
 </head>
 <body>
 
-  <div id="loading">Cargando libro...</div>
+  <div id="loading">Iniciando libro...</div>
   <div id="book"></div>
 
   <script>
     pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cloudflare.com';
 
     const url = 'documento.pdf';
+    const loadingEl = document.getElementById('loading');
 
     pdfjsLib.getDocument(url).promise.then(async function(pdf) {
       const bookEl = document.getElementById('book');
       const totalPages = pdf.numPages;
 
-      for (let pageNum = 1; pageNum <= totalPages; pageNum++) {
-        const page = await pdf.getPage(pageNum);
-        const viewport = page.getViewport({ scale: 1.5 });
-
+      // Crear primero todos los contenedores de página
+      const canvases = [];
+      for (let i = 1; i <= totalPages; i++) {
         const pageDiv = document.createElement('div');
         pageDiv.className = 'page';
-
         const canvas = document.createElement('canvas');
+        pageDiv.appendChild(canvas);
+        bookEl.appendChild(pageDiv);
+        canvases.push(canvas);
+      }
+
+      // Renderizar cada página mostrando progreso
+      for (let pageNum = 1; pageNum <= totalPages; pageNum++) {
+        loadingEl.innerText = `Preparando página ${pageNum} de ${totalPages}...`;
+        const page = await pdf.getPage(pageNum);
+        const viewport = page.getViewport({ scale: 1.0 });
+
+        const canvas = canvases[pageNum - 1];
         const context = canvas.getContext('2d');
         canvas.height = viewport.height;
         canvas.width = viewport.width;
 
         await page.render({ canvasContext: context, viewport: viewport }).promise;
-
-        pageDiv.appendChild(canvas);
-        bookEl.appendChild(pageDiv);
       }
 
-      document.getElementById('loading').style.display = 'none';
+      loadingEl.style.display = 'none';
 
       const pageFlip = new St.PageFlip(bookEl, {
         width: 450,
@@ -84,7 +93,7 @@
 
       pageFlip.loadFromHTML(document.querySelectorAll('.page'));
     }).catch(function(error) {
-      document.getElementById('loading').innerText = 'Error al cargar documento.pdf: ' + error.message;
+      loadingEl.innerText = 'Error: ' + error.message;
     });
   </script>
 </body>
